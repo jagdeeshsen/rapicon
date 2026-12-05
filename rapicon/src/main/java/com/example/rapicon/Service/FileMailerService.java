@@ -46,7 +46,7 @@ public class FileMailerService {
 
             helper.setFrom(from, fromName);
             helper.setTo(toEmail);
-            helper.setSubject("Your AI architecture plans");
+            helper.setSubject("Your architecture plans");
             helper.setText("Thank you for your purchase. Your files are attached.", false);
 
             Set<String> usedNames = new HashSet<>();
@@ -108,11 +108,11 @@ public class FileMailerService {
         }
 
         Matcher m = VIRTUAL_HOST.matcher(host);
-        if (m.matches()) {                                  // bucket.s3.region.amazonaws.com/key
+        if (m.matches()) {
             return new S3Location(m.group(1), path);
         }
 
-        int slash = path.indexOf('/');                      // s3.region.amazonaws.com/bucket/key
+        int slash = path.indexOf('/');
         return new S3Location(path.substring(0, slash), path.substring(slash + 1));
     }
 }

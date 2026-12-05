@@ -2,9 +2,8 @@
     // send it with your create-order request and store it on the order
 
     var ORDER_PAGE   = '/ai-plan-order.html' + window.location.search;  // keeps ?sessionId
-    var SUCCESS_PAGE = '/ai-plan-order.html' + window.location.search;  // or '/index.html', '/profile.html'
+    var SUCCESS_PAGE = '/index.html' + window.location.search;  // or '/index.html', '/profile.html'
 
-    // Sample drawings: replace these dummy URLs with your real files.
     // Images (.jpg/.png/.webp) show as thumbnails; anything else (e.g. PDF) shows as an "Open file" tile.
     var SAMPLE_DRAWINGS = [
       { title: "2D floor plan",       url: "https://rapicon-vendor-designs.s3.ap-south-1.amazonaws.com/designs/plans/1794994858906-drwaing.png" },
