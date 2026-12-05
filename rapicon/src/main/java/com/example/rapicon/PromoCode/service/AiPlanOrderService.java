@@ -77,7 +77,7 @@ public class AiPlanOrderService {
         Long Id = Long.parseLong(paymentData.get("orderId").toString());
         String merchantOrderId = (String) paymentData.get("merchantOrderId");
         String phonePeOrderId = (String) paymentData.get("phonePeOrderId");
-        Long amount = ((Number) paymentData.get("amount")).longValue();
+        long amount = ((Number) paymentData.get("amount")).longValue();
 
 
         // 1. Check if order exists

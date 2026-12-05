@@ -8,6 +8,7 @@ import com.example.rapicon.Repository.OrderRepo;
 import com.example.rapicon.Repository.PaymentDetailsRepo;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -26,100 +27,189 @@ public class PaymentDetailsService {
     private final OrderService orderService;
     private final TransactionNotificationService transactionNotificationService;
 
-    public PaymentDetails createPayment(boolean firstPayment, Map<String, Object> paymentData){
-        ObjectMapper mapper= new ObjectMapper();
-        Long Id = Long.parseLong(paymentData.get("orderId").toString());
+
+    @Transactional
+    public PaymentDetails createPayment(boolean firstPayment, Map<String, Object> paymentData) {
+
+        ObjectMapper mapper = new ObjectMapper();
+
+        Long orderId = Long.parseLong(paymentData.get("orderId").toString());
+
         String merchantOrderId = (String) paymentData.get("merchantOrderId");
         String phonePeOrderId = (String) paymentData.get("phonePeOrderId");
         String paymentState = (String) paymentData.get("paymentState");
+
         Long amount = ((Number) paymentData.get("amount")).longValue();
 
         List<PaymentDetailDTO> paymentDetailList =
-                mapper.convertValue(paymentData.get("paymentDetails"),
-                        new TypeReference<List<PaymentDetailDTO>>() {});
+                mapper.convertValue(
+                        paymentData.get("paymentDetails"),
+                        new TypeReference<List<PaymentDetailDTO>>() {}
+                );
 
-        // 1. Check if order exists
-        Order order = orderService.getOrderById(Id);
+        // 1. Validate payment details
+        if (paymentDetailList == null || paymentDetailList.isEmpty()) {
+            throw new RuntimeException("Payment details not found");
+        }
 
-        // 2. Verify amount matches
-        BigDecimal savedAmount=new BigDecimal(0);
-        if(firstPayment && order.getTotalInstallments()==1){
+        // Only process successful payments
+        if (!"COMPLETED".equalsIgnoreCase(paymentState)) {
+            throw new RuntimeException("Payment is not successful");
+        }
+
+        // 2. Fetch order
+        Order order = orderService.getOrderById(orderId);
+
+        // 3. Validate order payment status
+        if (order.getPaymentStatus() == Order.PaymentStatus.COMPLETED) {
+            throw new RuntimeException("Order payment already completed");
+        }
+
+        // 4. Determine expected payment amount
+        BigDecimal savedAmount;
+
+        if (order.getTotalInstallments() == 1) {
+            // Full payment
             savedAmount = order.getTotalAmount();
-        }else{
+        } else {
+            // Installment payment
             savedAmount = order.getInstallmentAmount();
         }
 
-        BigDecimal amountInPaisa= savedAmount.multiply(new BigDecimal(100));
-        System.out.println("saved Amount: "+ savedAmount+ ","+ "amount: "+ amountInPaisa);
-        if (amountInPaisa.compareTo(new BigDecimal(amount))!=0) {
+        // 5. Verify amount (PhonePe amount is in paise)
+        BigDecimal amountInPaisa =
+                savedAmount.multiply(BigDecimal.valueOf(100));
+
+        if (amountInPaisa.compareTo(BigDecimal.valueOf(amount)) != 0) {
             throw new RuntimeException("Amount mismatch");
-        }else{
-            BigDecimal paidAmount = new BigDecimal(0);
-            if(!firstPayment){
-                paidAmount= order.getPaidAmount();
-                paidAmount = paidAmount.add(savedAmount);
-            }else{
-                paidAmount= savedAmount;
-            }
-            order.setPaidAmount(paidAmount);
         }
 
-        // check if all installments are paid
-        if(order.getPaidAmount().compareTo(order.getTotalAmount()) == 0) {
+        // 6. Calculate paid amount
+        BigDecimal previousPaidAmount = order.getPaidAmount() != null
+                ? order.getPaidAmount()
+                : BigDecimal.ZERO;
+
+        BigDecimal paidAmount = previousPaidAmount.add(savedAmount);
+
+        // Prevent overpayment
+        if (paidAmount.compareTo(order.getTotalAmount()) > 0) {
+            throw new RuntimeException("Payment exceeds order total amount");
+        }
+
+        order.setPaidAmount(paidAmount);
+
+        // 7. Update payment and order status
+        boolean fullyPaid =
+                paidAmount.compareTo(order.getTotalAmount()) >= 0;
+
+        if (fullyPaid) {
             order.setPaymentStatus(Order.PaymentStatus.COMPLETED);
+            order.setOrderStatus(Order.OrderStatus.COMPLETED);
+        } else {
+            order.setPaymentStatus(Order.PaymentStatus.PARTIALLY_PAID);
+            order.setOrderStatus(Order.OrderStatus.PROCESSING);
         }
 
-        order.setOrderStatus(Order.OrderStatus.COMPLETED);
+        // 8. Get PhonePe payment details
+        PaymentDetailDTO details = paymentDetailList.get(0);
 
-        PaymentDetailDTO details= paymentDetailList.get(0);
+        PaymentDetails pd = new PaymentDetails();
 
-        PaymentDetails pd= new PaymentDetails();
-        pd.setOrderId(Id);
+        pd.setOrderId(orderId);
         pd.setPhonePeOrderId(phonePeOrderId);
-        pd.setAmount(details.getAmount().divide(new BigDecimal(100)));
+
+        pd.setAmount(
+                details.getAmount().divide(BigDecimal.valueOf(100))
+        );
+
         pd.setPaymentMode(details.getPaymentMode());
         pd.setState(details.getState());
         pd.setTransactionId(details.getTransactionId());
         pd.setFeeAmount(details.getFeeAmount());
-        pd.setPayableAmount(details.getPayableAmount().divide(new BigDecimal(100)));
-        pd.setCreatedAt(details.getTimestamp());
 
-
-        // update installment
-        List<Installments> installmentsList= order.getInstallmentsList();
-        installmentsList.sort(
-                Comparator.comparingInt(Installments::getInstallmentNumber)
+        pd.setPayableAmount(
+                details.getPayableAmount().divide(BigDecimal.valueOf(100))
         );
 
+        pd.setCreatedAt(details.getTimestamp());
 
-        for(Installments installments: installmentsList){
-            if(installments.isUnlocked() && installments.getInstallmentStatus() != Installments.InstallmentStatus.PAID){
-                installments.setInstallmentStatus(Installments.InstallmentStatus.PAID);
-                installments.setPaidDate(LocalDateTime.now());
-                installments.setUpdatedAt(LocalDateTime.now());
-                continue;
+        // 9. Update installment only for installment orders
+        if (order.getTotalInstallments() > 1) {
+
+            List<Installments> installmentsList = order.getInstallmentsList();
+
+            if (installmentsList == null || installmentsList.isEmpty()) {
+                throw new RuntimeException("Installments not found");
             }
 
-            if(!installments.isUnlocked() && installments.getInstallmentStatus()== Installments.InstallmentStatus.PENDING){
-                installments.setUnlocked(true);
-                installments.setUnlockedAt(LocalDateTime.now());
-                installments.setUpdatedAt(LocalDateTime.now());
-                break;
+            installmentsList.sort(
+                    Comparator.comparingInt(Installments::getInstallmentNumber)
+            );
+
+            // Find the current unlocked and unpaid installment
+            Installments currentInstallment = installmentsList.stream()
+                    .filter(Installments::isUnlocked)
+                    .filter(i -> i.getInstallmentStatus()
+                            != Installments.InstallmentStatus.PAID)
+                    .min(Comparator.comparingInt(
+                            Installments::getInstallmentNumber
+                    ))
+                    .orElseThrow(() ->
+                            new RuntimeException("No payable installment found")
+                    );
+
+            // Mark current installment as PAID
+            LocalDateTime now = LocalDateTime.now();
+
+            currentInstallment.setInstallmentStatus(
+                    Installments.InstallmentStatus.PAID
+            );
+
+            currentInstallment.setPaidDate(now);
+            currentInstallment.setUpdatedAt(now);
+
+            // Unlock next installment if order is not fully paid
+            if (!fullyPaid) {
+
+                installmentsList.stream()
+                        .filter(i -> !i.isUnlocked())
+                        .filter(i -> i.getInstallmentStatus()
+                                == Installments.InstallmentStatus.PENDING)
+                        .min(Comparator.comparingInt(
+                                Installments::getInstallmentNumber
+                        ))
+                        .ifPresent(next -> {
+                            next.setUnlocked(true);
+                            next.setUnlockedAt(now);
+                            next.setUpdatedAt(now);
+                        });
             }
         }
 
+        // 10. Save payment details
         PaymentDetails savedPaymentDetails = paymentDetailsRepo.save(pd);
-        // send notification to user
-        transactionNotificationService.notifyPaymentSuccess(order.getUserId(), savedPaymentDetails.getId().toString(), savedAmount);
 
+        // 11. Update order
         orderService.updateOrder(order);
 
-        // 4. Send confirmation notification
-        if(firstPayment) {
-            transactionNotificationService.notifyOrderPlaced(order.getUserId(), order.getId().toString());
+        // 12. Send payment success notification
+        transactionNotificationService.notifyPaymentSuccess(
+                order.getUserId(),
+                savedPaymentDetails.getId().toString(),
+                savedAmount
+        );
+
+        // 13. Send order placed notification only for first payment
+        if (firstPayment) {
+            transactionNotificationService.notifyOrderPlaced(
+                    order.getUserId(),
+                    order.getId().toString()
+            );
         }
-        return pd;
+
+        return savedPaymentDetails;
     }
+
 
     public PaymentDetails updatePayment(PaymentDetails paymentDetails){
         return paymentDetailsRepo.save(paymentDetails);
