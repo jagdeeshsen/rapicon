@@ -1,6 +1,6 @@
 package com.example.rapicon.Service;
 
-import com.example.rapicon.DTO.DesignStatusUpdateRequest;
+import com.example.rapicon.DTO.StatusUpdateRequest;
 import com.example.rapicon.Models.Design;
 import com.example.rapicon.Models.Vendor;
 import jakarta.mail.MessagingException;
@@ -80,7 +80,7 @@ public class EmailService {
         mailSender.send(message);
     }
 
-    public void sendDesignUpdateEmail(Design design, DesignStatusUpdateRequest request) {
+    public void sendDesignUpdateEmail(Design design, StatusUpdateRequest request) {
         Vendor vendor = design.getVendor();
         if (vendor == null || vendor.getEmail() == null) {
             log.warn("Cannot send design update email — no vendor/email found for design id: {}", design.getId());

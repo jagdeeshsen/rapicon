@@ -1,6 +1,8 @@
 package com.example.rapicon.Controller;
 
 import com.example.rapicon.Enum.Status;
+import com.example.rapicon.MaterialSupply.Entity.MaterialProduct;
+import com.example.rapicon.MaterialSupply.Service.ProductService;
 import com.example.rapicon.Models.*;
 import com.example.rapicon.PromoCode.entity.AiPlans;
 import com.example.rapicon.PromoCode.service.AiPlanService;
@@ -27,6 +29,7 @@ public class AdminController {
 
     private final DesignService designService;
     private final AiPlanService aiPlanService;
+    private final ProductService productService;
 
 
 
@@ -67,6 +70,11 @@ public class AdminController {
     public ResponseEntity<List<AiPlans>> getAllAIPlans(){
         List<AiPlans> response = aiPlanService.getAllPlans();
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/product/approved")
+    public ResponseEntity<Page<MaterialProduct>> getApprovedProducts(int page, int size){
+        return ResponseEntity.ok(productService.getApprovedProducts(page, size));
     }
 
 

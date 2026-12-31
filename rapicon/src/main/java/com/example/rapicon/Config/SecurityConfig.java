@@ -127,7 +127,8 @@ public class SecurityConfig {
 
         // Allow your React dev server and production URLs
         configuration.setAllowedOrigins(Arrays.asList(
-                "http://localhost:5173",           // React dev server (Vite)
+                "http://localhost:5173", // React dev server (Vite)
+                "http://localhost:5500",
                 "http://localhost:3000",           // Alternative React dev server
                 "https://rapiconinfra.com",        // Your production frontend
                 "https://admin.rapiconinfra.com",

@@ -1,7 +1,7 @@
 package com.example.rapicon.Service;
 
 import com.example.rapicon.CustomExceptions.ResourceNotFoundException;
-import com.example.rapicon.DTO.DesignStatusUpdateRequest;
+import com.example.rapicon.DTO.StatusUpdateRequest;
 import com.example.rapicon.Models.Design;
 import com.example.rapicon.Enum.Status;
 import com.example.rapicon.Repository.DesignRepo;
@@ -58,7 +58,7 @@ public class DesignService{
         return designRepository.findByStatus(Status.APPROVED);
     }
 
-    public Design updateDesignStatus(Long id, DesignStatusUpdateRequest request) {
+    public Design updateDesignStatus(Long id, StatusUpdateRequest request) {
         Design design = designRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Design not found with id: " + id));
 

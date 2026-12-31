@@ -3,6 +3,8 @@ package com.example.rapicon.Service;
 import com.example.rapicon.CustomExceptions.AccountInactiveException;
 import com.example.rapicon.CustomExceptions.InvalidCredentialsException;
 import com.example.rapicon.DTO.AuthResult;
+import com.example.rapicon.MaterialSupply.Entity.MaterialVendor;
+import com.example.rapicon.MaterialSupply.Service.MaterialVendorService;
 import com.example.rapicon.Models.Admin;
 import com.example.rapicon.Models.Vendor;
 import com.example.rapicon.Security.JwtUtil;
@@ -16,7 +18,8 @@ import org.springframework.stereotype.Service;
 public class AuthService {
 
     private final AdminService adminService;
-    private final VendorService vendorService;
+    private final com.example.rapicon.Service.VendorService vendorService;
+    private final MaterialVendorService materialVendorService;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
 
@@ -52,6 +55,26 @@ public class AuthService {
         String token = jwtUtil.generateToken(vendorDetails);
 
         return new AuthResult(token, "VENDOR", vendor.getFullName(), vendor.getId(), vendor.getEmail(), vendor.getPhone());
+
+    }
+
+    public AuthResult authenticateMaterialVendor(String username, String password){
+        MaterialVendor vendor = materialVendorService.getVendorByUsername(username);
+
+        if(vendor == null || !passwordEncoder.matches(password, vendor.getPassword())){
+            throw new InvalidCredentialsException("Invalid username or password");
+        }
+
+        if(!vendor.isActive()){
+            throw new AccountInactiveException("No active vendor account found for this username");
+        }
+
+        UserDetailsImpl vendorDetails = UserDetailsImpl.build(vendor);
+
+        // Generate token and refresh token is not require for vendor
+        String token = jwtUtil.generateToken(vendorDetails);
+
+        return new AuthResult(token, "MATERIAL_VENDOR", vendor.getFullName(), vendor.getId(), vendor.getEmail(), vendor.getPhone());
 
     }
 
