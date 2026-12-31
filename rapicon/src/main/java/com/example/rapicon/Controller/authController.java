@@ -1,6 +1,9 @@
 package com.example.rapicon.Controller;
 
 import com.example.rapicon.DTO.*;
+import com.example.rapicon.MaterialSupply.DTO.VendorRequest;
+import com.example.rapicon.MaterialSupply.Repository.MaterialVendorRepo;
+import com.example.rapicon.MaterialSupply.Service.MaterialVendorService;
 import com.example.rapicon.Models.Admin;
 import com.example.rapicon.Models.User;
 import com.example.rapicon.Models.Vendor;
@@ -28,12 +31,14 @@ public class authController {
 
 
     private final UserService userService;
-    private final VendorService vendorService;
+    private final com.example.rapicon.Service.VendorService vendorService;
     private final JwtUtil jwtUtil;
     private final PasswordResetService passwordResetService;
     private final OTPService otpService;
     private final AdminService adminService;
     private final AuthService authService;
+    private final MaterialVendorRepo materialVendorRepo;
+    private final MaterialVendorService materialVendorService;
 
     @Value("${app.test-login.enabled:false}")
     private boolean testLoginEnabled;
@@ -387,6 +392,44 @@ public class authController {
                 "fullName", authResult.fullName(),
                 "email", authResult.email(),
                 "phone", authResult.phone()
+        ));
+    }
+
+
+    // =========================================== Material Vendor Endpoints ============================================//
+
+    @PostMapping("material/vendor")
+    public ResponseEntity<?> createMaterialVendor(@RequestBody @Valid VendorRequest request){
+        if(materialVendorRepo.existsByUsername(request.getUsername())){
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("message", "Username is already exists try with another username."));
+        }
+
+        if(materialVendorRepo.existsByEmail(request.getEmail())){
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("message", "Email is already exists try with another email address."));
+        }
+
+        materialVendorService.register(request);
+        return ResponseEntity.ok("Vendor is registered successfully.");
+    }
+
+    @PostMapping("/material/vendor/login")
+    public ResponseEntity<?> loginMaterialVendor(@RequestBody @Valid LoginRequest request) {
+        String username = request.getUsername();
+        String password = request.getPassword();
+
+        if(username == null || username.isBlank() || password == null || password.isBlank()){
+            return ResponseEntity.badRequest().body(Map.of("message", "Username or password required"));
+        }
+
+        AuthResult authResult = authService.authenticateMaterialVendor(username.trim(), password);
+        return ResponseEntity.ok(Map.of(
+                "token", authResult.token(),
+                "role", authResult.role(),
+                "id", authResult.id(),
+                "fullName", authResult.fullName(),
+                "email", authResult.email()
         ));
     }
 }

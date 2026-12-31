@@ -1,7 +1,7 @@
 package com.example.rapicon.Controller;
 
 import com.example.rapicon.DTO.DesignRequestDTO;
-import com.example.rapicon.DTO.DesignStatusUpdateRequest;
+import com.example.rapicon.DTO.StatusUpdateRequest;
 import com.example.rapicon.Enum.Status;
 import com.example.rapicon.Models.*;
 import com.example.rapicon.Security.UserDetailsImpl;
@@ -332,7 +332,7 @@ public class DesignController {
     @PatchMapping("/status/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> updateDesignStatus(@PathVariable Long id,
-                                                @RequestBody @Valid DesignStatusUpdateRequest request) {
+                                                @RequestBody @Valid StatusUpdateRequest request) {
         try {
             Design design = designService.updateDesignStatus(id, request);
             return ResponseEntity.ok(Map.of(

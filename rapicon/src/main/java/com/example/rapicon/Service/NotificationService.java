@@ -1,9 +1,12 @@
 package com.example.rapicon.Service;
 
 import com.example.rapicon.Client.FcmClient;
+import com.example.rapicon.DTO.BroadcastRequest;
 import com.example.rapicon.DTO.NotificationRequest;
 import com.example.rapicon.DTO.NotificationResponse;
+import com.example.rapicon.Models.BroadcastLog;
 import com.example.rapicon.Models.Notification;
+import com.example.rapicon.Repository.BroadcastLogRepository;
 import com.example.rapicon.Repository.NotificationRepo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -26,6 +30,10 @@ public class NotificationService {
     private final FcmTokenService fcmTokenService;
     private final FcmClient fcmClient;
     private final NotificationRepo notificationRepo;
+    private final BroadcastLogRepository broadcastLogRepository;
+
+    private static final Set<String> ALLOWED_TOPICS =
+            Set.of("all_users", "offers", "announcements");
 
     // ─── Send to a single user (all their devices) ──────────────────
     public void sendToUser(NotificationRequest request) {
@@ -154,5 +162,37 @@ public class NotificationService {
     // delete all notification records for user
     public void deleteByUserId(Long userId) {
         notificationRepo.deleteByUserId(userId);
+    }
+
+
+    public String broadcast(BroadcastRequest req, String adminUser) {
+        String topic = req.getAudience();
+        if (!ALLOWED_TOPICS.contains(topic)) {
+            throw new IllegalArgumentException("Invalid audience: " + topic);
+        }
+
+        NotificationRequest request = new NotificationRequest();
+        request.setTitle(req.getTitle());
+        request.setBody(req.getBody());
+        request.setType(req.getType());
+        request.setEntityId(req.getReferenceId());
+
+        try {
+            String messageId = fcmClient.sendToTopic(
+                    topic, request.getTitle(), request.getBody(), buildDataPayload(request));
+
+            broadcastLogRepository.save(
+                    BroadcastLog.of(req, adminUser, messageId, "SENT", null));
+            return messageId;
+
+        } catch (Exception e) {
+            broadcastLogRepository.save(
+                    BroadcastLog.of(req, adminUser, null, "FAILED", e.getMessage()));
+            throw e;
+        }
+    }
+
+    public Page<BroadcastLog> getBroadcastHistory(Pageable pageable) {
+        return broadcastLogRepository.findAllByOrderBySentAtDesc(pageable);
     }
 }

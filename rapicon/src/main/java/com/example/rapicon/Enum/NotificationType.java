@@ -1,6 +1,6 @@
 package com.example.rapicon.Enum;
 
-public enum NotificationType {
+public enum  NotificationType {
     ORDER,
     PAYMENT,
     OTP,

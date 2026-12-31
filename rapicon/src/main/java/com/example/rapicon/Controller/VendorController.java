@@ -1,6 +1,7 @@
 package com.example.rapicon.Controller;
 
 import com.example.rapicon.Models.Vendor;
+import com.example.rapicon.Security.UserDetailsImpl;
 import com.example.rapicon.Service.VendorService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -11,6 +12,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import javax.validation.Valid;
@@ -26,45 +28,24 @@ public class VendorController {
 
     private final VendorService vendorService;
 
-    @GetMapping("/get-vendor/{id}")
+    @GetMapping("/")
     @PreAuthorize("hasRole('VENDOR')")
-    public ResponseEntity<Vendor> getVendorById(@PathVariable String id){
-        Vendor vendor= vendorService.getVendorById(Long.parseLong(id));
-        return ResponseEntity.ok(vendor);
+    public ResponseEntity<Vendor> getVendorById(Authentication authentication){
+        try{
+            Long id = ((UserDetailsImpl) authentication.getPrincipal()).getId();
+            Vendor vendor= vendorService.getVendorById(id);
+            return ResponseEntity.ok(vendor);
+        } catch (RuntimeException e) {
+            throw new RuntimeException(e);
+        }
     }
 
-    @PutMapping("/update-vendor/{id}")
+    @PutMapping("/update")
     @PreAuthorize("hasRole('VENDOR')")
-    public ResponseEntity<?> updateVendor(@PathVariable String id, @RequestBody Vendor vendor){
-
+    public ResponseEntity<?> updateVendor(@RequestBody Vendor vendor, Authentication authentication){
         try{
-            Vendor existingVendor= vendorService.getVendorById(Long.parseLong(id));
-
-            if(existingVendor==null){
-                return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                        .body(Map.of("message", "Vendor not found"));
-            }
-
-            // update details
-            existingVendor.setPhone(vendor.getPhone());
-            existingVendor.setCompanyName(vendor.getCompanyName());
-
-            // update account details
-            existingVendor.setAccountNumber(vendor.getAccountNumber());
-            existingVendor.setIfscCode(vendor.getIfscCode());
-            existingVendor.setBankName(vendor.getBankName());
-            existingVendor.setBranchName(vendor.getBranchName());
-            existingVendor.setPanNumber(vendor.getPanNumber());
-            existingVendor.setGstNumber(vendor.getGstNumber());
-
-            // update address details
-            existingVendor.setStreetAddress(vendor.getStreetAddress());
-            existingVendor.setState(vendor.getState());
-            existingVendor.setCity(vendor.getCity());
-            existingVendor.setZipCode(vendor.getZipCode());
-            existingVendor.setCountry(vendor.getCountry());
-
-            Vendor savedVendor= vendorService.updateVendor(existingVendor);
+            Long id = ((UserDetailsImpl) authentication.getPrincipal()).getId();
+            Vendor savedVendor = vendorService.updateVendor(id, vendor);
             return ResponseEntity.status(HttpStatus.OK)
                     .body(Map.of("message", "Vendor profile updated successfully!", "vendor", savedVendor));
         }catch (Exception e){

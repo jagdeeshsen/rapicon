@@ -6,7 +6,7 @@ import lombok.Data;
 import javax.validation.constraints.NotBlank;
 
 @Data
-public class DesignStatusUpdateRequest {
+public class StatusUpdateRequest {
 
     private Status status;
 

@@ -22,6 +22,10 @@ public class S3Service {
     @Value("${aws.s3.ai-bucket.name}")
     private String aiBucketName;
 
+    @Value("${aws.s3.product-bucket.name}")
+    private String productBucketName;
+
+
     @Value("${aws.s3.region:ap-south-1}")
     private String awsRegion;
 
@@ -33,6 +37,11 @@ public class S3Service {
     // convenience method for the AI-generated files bucket
     public String uploadAiGeneratedFile(MultipartFile file, String folder) throws IOException {
         return uploadFile(file, folder, aiBucketName);
+    }
+
+    // Construction material products files bucket
+    public String uploadMaterialProducts(MultipartFile file, String folder) throws  IOException {
+        return uploadFile(file, folder, productBucketName);
     }
 
     // core method now takes the target bucket explicitly
@@ -96,45 +105,4 @@ public class S3Service {
         }
         return fileUrl.substring(idx + marker.length());
     }
-
-    /* public String uploadFile(MultipartFile file, String folder) throws IOException {
-        String fileName = folder + "/" + System.currentTimeMillis() + "-" + file.getOriginalFilename();
-
-        try {
-            // CHANGED: Use builder pattern
-            PutObjectRequest putObjectRequest = PutObjectRequest.builder()
-                    .bucket(bucketName)
-                    .key(fileName)
-                    .contentType(file.getContentType())
-                    .contentLength(file.getSize())
-                    //.acl(ObjectCannedACL.PUBLIC_READ)
-                    .build();
-
-            // CHANGED: New upload method
-            s3Client.putObject(putObjectRequest, RequestBody.fromInputStream(file.getInputStream(), file.getSize()));
-
-            // CHANGED: Manual URL construction
-            return String.format("https://%s.s3.%s.amazonaws.com/%s",
-                    bucketName, awsRegion, fileName);
-
-        } catch (Exception e) {
-            throw new IOException("Failed to upload file to S3: " + e.getMessage());
-        }
-    }
-
-    public void deleteFile(String fileUrl) {
-        try {
-            String fileName = fileUrl.substring(fileUrl.lastIndexOf('/') + 1);
-
-            // CHANGED: Use builder pattern
-            DeleteObjectRequest deleteObjectRequest = DeleteObjectRequest.builder()
-                    .bucket(bucketName)
-                    .key(fileName)
-                    .build();
-
-            s3Client.deleteObject(deleteObjectRequest);
-        } catch (Exception e) {
-            System.err.println("Failed to delete file from S3: " + e.getMessage());
-        }
-    } */
 }

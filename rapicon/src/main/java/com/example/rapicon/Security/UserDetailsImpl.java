@@ -1,5 +1,6 @@
 package com.example.rapicon.Security;
 
+import com.example.rapicon.MaterialSupply.Entity.MaterialVendor;
 import com.example.rapicon.Models.Admin;
 import com.example.rapicon.Models.User;
 import com.example.rapicon.Models.Vendor;
@@ -62,6 +63,13 @@ public class UserDetailsImpl implements UserDetails {
     public static UserDetailsImpl build(Admin admin) {
         List<GrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_ADMIN"));
         return new UserDetailsImpl(admin.getId(), admin.getUsername(), admin.getEmail(), admin.getPassword(), authorities);
+    }
+
+    // ------------------- For Material Vendor -----------------//
+
+    public static UserDetailsImpl build(MaterialVendor vendor){
+        List<GrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_MATERIAL_VENDOR"));
+        return new UserDetailsImpl(vendor.getId(), vendor.getUsername(), vendor.getEmail(), vendor.getPassword(), authorities);
     }
 
     @Override

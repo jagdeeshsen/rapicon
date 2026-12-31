@@ -9,6 +9,8 @@ import com.example.rapicon.Repository.VendorRepo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +19,7 @@ import javax.validation.Valid;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -83,7 +86,29 @@ public class VendorService {
         return vendorRepo.existsByUsername(username);
     }
 
-    public Vendor updateVendor(Vendor vendor){
+    @Transactional
+    public Vendor updateVendor(Long id, Vendor vendor){
+        Vendor existingVendor = getVendorById(id);
+
+        // update details
+        existingVendor.setPhone(vendor.getPhone());
+        existingVendor.setCompanyName(vendor.getCompanyName());
+
+        // update account details
+        existingVendor.setAccountNumber(vendor.getAccountNumber());
+        existingVendor.setIfscCode(vendor.getIfscCode());
+        existingVendor.setBankName(vendor.getBankName());
+        existingVendor.setBranchName(vendor.getBranchName());
+        existingVendor.setPanNumber(vendor.getPanNumber());
+        existingVendor.setGstNumber(vendor.getGstNumber());
+
+        // update address details
+        existingVendor.setStreetAddress(vendor.getStreetAddress());
+        existingVendor.setState(vendor.getState());
+        existingVendor.setCity(vendor.getCity());
+        existingVendor.setZipCode(vendor.getZipCode());
+        existingVendor.setCountry(vendor.getCountry());
+        
         return vendorRepo.save(vendor);
     }
 
